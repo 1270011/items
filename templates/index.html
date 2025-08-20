@@ -1,0 +1,402 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Startup Expense Tracker</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <script defer src="https://cdn.jsdelivr.net/npm/alpinejs@3.x.x/dist/cdn.min.js"></script>
+    <link href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.0.0/css/all.min.css" rel="stylesheet">
+    <style>
+        .fade-in { animation: fadeIn 0.3s ease-in; }
+        @keyframes fadeIn { from { opacity: 0; transform: translateY(10px); } to { opacity: 1; transform: translateY(0); } }
+        .slide-down { animation: slideDown 0.3s ease-out; }
+        @keyframes slideDown { from { max-height: 0; opacity: 0; } to { max-height: 500px; opacity: 1; } }
+    </style>
+</head>
+<body class="bg-gray-50 min-h-screen" x-data="expenseTracker()">
+    <!-- Header -->
+    <header class="bg-white shadow-sm border-b">
+        <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
+            <div class="flex justify-between items-center py-6">
+                <div>
+                    <h1 class="text-3xl font-bold text-gray-900">Startup Expense Tracker</h1>
+                    <p class="text-gray-600">Track shared expenses and financing</p>
+                </div>
+                <button @click="showAddModal = true" class="bg-blue-600 hover:bg-blue-700 text-white px-6 py-3 rounded-lg font-medium transition-colors">
+                    <i class="fas fa-plus mr-2"></i>Add Expense
+                </button>
+            </div>
+        </div>
+    </header>
+
+    <!-- Main Content -->
+    <main class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-8">
+        <!-- Summary Cards -->
+        <div class="grid grid-cols-1 md:grid-cols-3 gap-6 mb-8">
+            <div class="bg-white rounded-lg shadow p-6">
+                <div class="flex items-center">
+                    <div class="p-3 rounded-full bg-blue-100 text-blue-600">
+                        <i class="fas fa-euro-sign text-xl"></i>
+                    </div>
+                    <div class="ml-4">
+                        <p class="text-sm font-medium text-gray-600">Total Spent</p>
+                        <p class="text-2xl font-bold text-gray-900" x-text="'€' + totalSpent.toFixed(2)"></p>
+                    </div>
+                </div>
+            </div>
+            <div class="bg-white rounded-lg shadow p-6">
+                <div class="flex items-center">
+                    <div class="p-3 rounded-full bg-green-100 text-green-600">
+                        <i class="fas fa-user text-xl"></i>
+                    </div>
+                    <div class="ml-4">
+                        <p class="text-sm font-medium text-gray-600">Person A</p>
+                        <p class="text-2xl font-bold text-gray-900" x-text="'€' + personATotal.toFixed(2)"></p>
+                    </div>
+                </div>
+            </div>
+            <div class="bg-white rounded-lg shadow p-6">
+                <div class="flex items-center">
+                    <div class="p-3 rounded-full bg-purple-100 text-purple-600">
+                        <i class="fas fa-user-friends text-xl"></i>
+                    </div>
+                    <div class="ml-4">
+                        <p class="text-sm font-medium text-gray-600">Person B</p>
+                        <p class="text-2xl font-bold text-gray-900" x-text="'€' + personBTotal.toFixed(2)"></p>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <!-- Expenses by Month -->
+        <div class="bg-white rounded-lg shadow">
+            <div class="px-6 py-4 border-b border-gray-200">
+                <h2 class="text-xl font-semibold text-gray-900">Expenses by Month</h2>
+            </div>
+            <div class="p-6">
+                <template x-for="(months, year) in expenses" :key="year">
+                    <div class="mb-8">
+                        <h3 class="text-lg font-medium text-gray-900 mb-4" x-text="year"></h3>
+                        <div class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-4">
+                            <template x-for="(items, month) in months" :key="`${year}-${month}`">
+                                <div class="border border-gray-200 rounded-lg p-4 hover:shadow-md transition-shadow">
+                                    <div class="flex justify-between items-center mb-3">
+                                        <h4 class="font-medium text-gray-900" x-text="getMonthName(month)"></h4>
+                                        <button @click="toggleMonth(`${year}-${month}`)" class="text-gray-400 hover:text-gray-600">
+                                            <i class="fas" :class="expandedMonths.includes(`${year}-${month}`) ? 'fa-chevron-up' : 'fa-chevron-down'"></i>
+                                        </button>
+                                    </div>
+                                    
+                                    <div class="text-sm text-gray-600 mb-3">
+                                        <div class="flex justify-between">
+                                            <span>Total:</span>
+                                            <span x-text="'€' + getMonthTotal(items).toFixed(2)"></span>
+                                        </div>
+                                        <div class="flex justify-between">
+                                            <span>Person A:</span>
+                                            <span x-text="'€' + getMonthPersonATotal(items).toFixed(2)"></span>
+                                        </div>
+                                        <div class="flex justify-between">
+                                            <span>Person B:</span>
+                                            <span x-text="'€' + getMonthPersonBTotal(items).toFixed(2)"></span>
+                                        </div>
+                                    </div>
+                                    
+                                    <div x-show="expandedMonths.includes(`${year}-${month}`)" x-transition class="space-y-2">
+                                        <template x-for="item in items" :key="item.id">
+                                            <div class="bg-gray-50 rounded p-3 text-sm">
+                                                <div class="flex justify-between items-start mb-2">
+                                                    <span class="font-medium" x-text="item.title"></span>
+                                                    <div class="flex space-x-2">
+                                                        <button @click="editItem(item)" class="text-blue-600 hover:text-blue-800">
+                                                            <i class="fas fa-edit"></i>
+                                                        </button>
+                                                        <button @click="deleteItem(item.id)" class="text-red-600 hover:text-red-800">
+                                                            <i class="fas fa-trash"></i>
+                                                        </button>
+                                                    </div>
+                                                </div>
+                                                <div class="text-gray-600">
+                                                    <div class="flex justify-between">
+                                                        <span>Amount:</span>
+                                                        <span x-text="'€' + item.amount.toFixed(2)"></span>
+                                                    </div>
+                                                    <div class="flex justify-between">
+                                                        <span>Person A:</span>
+                                                        <span x-text="item.person_a_percent + '% (€' + (item.amount * item.person_a_percent / 100).toFixed(2) + ')'"></span>
+                                                    </div>
+                                                    <div class="flex justify-between">
+                                                        <span>Person B:</span>
+                                                        <span x-text="item.person_b_percent + '% (€' + (item.amount * item.person_b_percent / 100).toFixed(2) + ')'"></span>
+                                                    </div>
+                                                    <div x-show="item.is_recurring" class="text-orange-600 text-xs mt-1">
+                                                        <i class="fas fa-sync-alt mr-1"></i>Recurring
+                                                    </div>
+                                                    <div x-show="item.tags.length > 0" class="mt-2">
+                                                        <template x-for="tag in item.tags" :key="tag">
+                                                            <span class="inline-block bg-blue-100 text-blue-800 text-xs px-2 py-1 rounded mr-1 mb-1" x-text="tag"></span>
+                                                        </template>
+                                                    </div>
+                                                </div>
+                                            </div>
+                                        </template>
+                                    </div>
+                                </div>
+                            </template>
+                        </div>
+                    </div>
+                </template>
+            </div>
+        </div>
+    </main>
+
+    <!-- Add/Edit Modal -->
+    <div x-show="showAddModal || showEditModal" x-transition class="fixed inset-0 bg-black bg-opacity-50 flex items-center justify-center z-50">
+        <div class="bg-white rounded-lg shadow-xl max-w-md w-full mx-4 max-h-[90vh] overflow-y-auto">
+            <div class="px-6 py-4 border-b border-gray-200">
+                <h3 class="text-lg font-medium text-gray-900" x-text="showEditModal ? 'Edit Expense' : 'Add New Expense'"></h3>
+            </div>
+            
+            <form @submit.prevent="showEditModal ? updateExpense() : createExpense()" class="p-6 space-y-4">
+                <div>
+                    <label class="block text-sm font-medium text-gray-700 mb-1">Title</label>
+                    <input type="text" x-model="form.title" required class="w-full px-3 py-2 border border-gray-300 rounded-md focus:outline-none focus:ring-2 focus:ring-blue-500">
+                </div>
+                
+                <div>
+                    <label class="block text-sm font-medium text-gray-700 mb-1">Amount (€)</label>
+                    <input type="number" x-model="form.amount" step="0.01" min="0" required class="w-full px-3 py-2 border border-gray-300 rounded-md focus:outline-none focus:ring-2 focus:ring-blue-500">
+                </div>
+                
+                <div>
+                    <label class="block text-sm font-medium text-gray-700 mb-1">Order Date</label>
+                    <input type="date" x-model="form.order_date" required class="w-full px-3 py-2 border border-gray-300 rounded-md focus:outline-none focus:ring-2 focus:ring-blue-500">
+                </div>
+                
+                <div class="flex items-center">
+                    <input type="checkbox" x-model="form.is_recurring" id="recurring" class="h-4 w-4 text-blue-600 focus:ring-blue-500 border-gray-300 rounded">
+                    <label for="recurring" class="ml-2 block text-sm text-gray-900">Recurring (monthly subscription)</label>
+                </div>
+                
+                <div class="grid grid-cols-2 gap-4">
+                    <div>
+                        <label class="block text-sm font-medium text-gray-700 mb-1">Person A (%)</label>
+                        <input type="number" x-model="form.person_a_percent" step="0.1" min="0" max="100" required class="w-full px-3 py-2 border border-gray-300 rounded-md focus:outline-none focus:ring-2 focus:ring-blue-500">
+                    </div>
+                    <div>
+                        <label class="block text-sm font-medium text-gray-700 mb-1">Person B (%)</label>
+                        <input type="number" x-model="form.person_b_percent" step="0.1" min="0" max="100" required class="w-full px-3 py-2 border border-gray-300 rounded-md focus:outline-none focus:ring-2 focus:ring-blue-500">
+                    </div>
+                </div>
+                
+                <div>
+                    <label class="block text-sm font-medium text-gray-700 mb-1">Tags (comma-separated)</label>
+                    <input type="text" x-model="form.tags" placeholder="e.g., furniture, subscription, it" class="w-full px-3 py-2 border border-gray-300 rounded-md focus:outline-none focus:ring-2 focus:ring-blue-500">
+                </div>
+                
+                <div class="flex justify-end space-x-3 pt-4">
+                    <button type="button" @click="closeModal()" class="px-4 py-2 text-gray-700 bg-gray-100 hover:bg-gray-200 rounded-md transition-colors">
+                        Cancel
+                    </button>
+                    <button type="submit" class="px-4 py-2 bg-blue-600 hover:bg-blue-700 text-white rounded-md transition-colors">
+                        <span x-text="showEditModal ? 'Update' : 'Add'"></span>
+                    </button>
+                </div>
+            </form>
+        </div>
+    </div>
+
+    <script>
+        function expenseTracker() {
+            return {
+                expenses: {},
+                expandedMonths: [],
+                showAddModal: false,
+                showEditModal: false,
+                editingItem: null,
+                form: {
+                    title: '',
+                    amount: '',
+                    order_date: new Date().toISOString().split('T')[0],
+                    is_recurring: false,
+                    person_a_percent: 50,
+                    person_b_percent: 50,
+                    tags: ''
+                },
+                
+                init() {
+                    this.loadExpenses();
+                },
+                
+                async loadExpenses() {
+                    try {
+                        const response = await fetch('/api/expenses');
+                        this.expenses = await response.json();
+                    } catch (error) {
+                        console.error('Error loading expenses:', error);
+                    }
+                },
+                
+                toggleMonth(monthKey) {
+                    const index = this.expandedMonths.indexOf(monthKey);
+                    if (index > -1) {
+                        this.expandedMonths.splice(index, 1);
+                    } else {
+                        this.expandedMonths.push(monthKey);
+                    }
+                },
+                
+                getMonthName(month) {
+                    const months = ['January', 'February', 'March', 'April', 'May', 'June',
+                                  'July', 'August', 'September', 'October', 'November', 'December'];
+                    return months[month - 1];
+                },
+                
+                getMonthTotal(items) {
+                    return items.reduce((sum, item) => sum + item.amount, 0);
+                },
+                
+                getMonthPersonATotal(items) {
+                    return items.reduce((sum, item) => sum + (item.amount * item.person_a_percent / 100), 0);
+                },
+                
+                getMonthPersonBTotal(items) {
+                    return items.reduce((sum, item) => sum + (item.amount * item.person_b_percent / 100), 0);
+                },
+                
+                get totalSpent() {
+                    let total = 0;
+                    Object.values(this.expenses).forEach(months => {
+                        Object.values(months).forEach(items => {
+                            total += items.reduce((sum, item) => sum + item.amount, 0);
+                        });
+                    });
+                    return total;
+                },
+                
+                get personATotal() {
+                    let total = 0;
+                    Object.values(this.expenses).forEach(months => {
+                        Object.values(months).forEach(items => {
+                            total += items.reduce((sum, item) => sum + (item.amount * item.person_a_percent / 100), 0);
+                        });
+                    });
+                    return total;
+                },
+                
+                get personBTotal() {
+                    let total = 0;
+                    Object.values(this.expenses).forEach(months => {
+                        Object.values(months).forEach(items => {
+                            total += items.reduce((sum, item) => sum + (item.amount * item.person_b_percent / 100), 0);
+                        });
+                    });
+                    return total;
+                },
+                
+                editItem(item) {
+                    this.editingItem = item;
+                    this.form = {
+                        title: item.title,
+                        amount: item.amount,
+                        order_date: item.order_date,
+                        is_recurring: item.is_recurring,
+                        person_a_percent: item.person_a_percent,
+                        person_b_percent: item.person_b_percent,
+                        tags: item.tags.join(', ')
+                    };
+                    this.showEditModal = true;
+                },
+                
+                closeModal() {
+                    this.showAddModal = false;
+                    this.showEditModal = false;
+                    this.editingItem = null;
+                    this.resetForm();
+                },
+                
+                resetForm() {
+                    this.form = {
+                        title: '',
+                        amount: '',
+                        order_date: new Date().toISOString().split('T')[0],
+                        is_recurring: false,
+                        person_a_percent: 50,
+                        person_b_percent: 50,
+                        tags: ''
+                    };
+                },
+                
+                async createExpense() {
+                    try {
+                        const response = await fetch('/api/expenses', {
+                            method: 'POST',
+                            headers: { 'Content-Type': 'application/json' },
+                            body: JSON.stringify({
+                                ...this.form,
+                                tags: this.form.tags.split(',').map(tag => tag.trim()).filter(tag => tag)
+                            })
+                        });
+                        
+                        if (response.ok) {
+                            await this.loadExpenses();
+                            this.closeModal();
+                        } else {
+                            const error = await response.json();
+                            alert('Error: ' + error.error);
+                        }
+                    } catch (error) {
+                        console.error('Error creating expense:', error);
+                        alert('Error creating expense');
+                    }
+                },
+                
+                async updateExpense() {
+                    try {
+                        const response = await fetch(`/api/expenses/${this.editingItem.id}`, {
+                            method: 'PUT',
+                            headers: { 'Content-Type': 'application/json' },
+                            body: JSON.stringify({
+                                ...this.form,
+                                tags: this.form.tags.split(',').map(tag => tag.trim()).filter(tag => tag)
+                            })
+                        });
+                        
+                        if (response.ok) {
+                            await this.loadExpenses();
+                            this.closeModal();
+                        } else {
+                            const error = await response.json();
+                            alert('Error: ' + error.error);
+                        }
+                    } catch (error) {
+                        console.error('Error updating expense:', error);
+                        alert('Error updating expense');
+                    }
+                },
+                
+                async deleteItem(id) {
+                    if (!confirm('Are you sure you want to delete this expense?')) return;
+                    
+                    try {
+                        const response = await fetch(`/api/expenses/${id}`, {
+                            method: 'DELETE'
+                        });
+                        
+                        if (response.ok) {
+                            await this.loadExpenses();
+                        } else {
+                            const error = await response.json();
+                            alert('Error: ' + error.error);
+                        }
+                    } catch (error) {
+                        console.error('Error deleting expense:', error);
+                        alert('Error deleting expense');
+                    }
+                }
+            }
+        }
+    </script>
+</body>
+</html>
